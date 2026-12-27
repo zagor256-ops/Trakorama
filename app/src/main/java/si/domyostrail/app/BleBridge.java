@@ -82,7 +82,7 @@ public class BleBridge {
     }
 
     // ------------------------------------------------------------------ pomožno: odgovori strani
-    void js(final String code) { ui.post(() -> web.evaluateJavascript(code, null)); }
+    void js(final String code) { ui.post(() -> { if (act.web == web) web.evaluateJavascript(code, null); }); }   // po sesutju strani je act.web null
 
     void resolve(String callId, Object data) {
         js("window.__ble&&window.__ble._res(" + JSONObject.quote(callId) + ",true," + (data == null ? "null" : data.toString()) + ")");

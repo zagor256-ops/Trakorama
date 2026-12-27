@@ -59,7 +59,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity implements NativePlayer.Host {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_FILE = 11, REQ_MEDIA = 12, REQ_SAVE_AS = 13, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22;
+    static final int REQ_FILE = 11, REQ_MEDIA = 12, REQ_SAVE_AS = 13, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22, REQ_PERM_SAVE = 23;
 
     WebView web;
     BleBridge ble;
@@ -74,6 +74,8 @@ public class MainActivity extends Activity implements NativePlayer.Host {
     boolean pickingHtml;                                                  // izbira nove različice strani (HTML)
     volatile boolean en = true;                                                    // jezik sporočil aplikacije
     String mediaCall;                                                     // izbira videa za stran (zapomni si ga)
+    Runnable pendingSave;                                                 // izvoz, ki čaka na dovoljenje (Android 6–9)
+    boolean waitAllFiles;                                                 // uporabnik je v nastavitvah »Dostop do vseh datotek«
     byte[] saveAsData;                                                    // podatki za »Shrani kot …«
 
     @Override
@@ -82,7 +84,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // zaslon med tekom ne ugasne
         hideSystemUi();
 
-        WebView.setWebContentsDebuggingEnabled(true);
+        WebView.setWebContentsDebuggingEnabled((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0);
         web = new WebView(this);
         web.setBackgroundColor(Color.BLACK);
         root = new FrameLayout(this);
@@ -115,6 +117,12 @@ public class MainActivity extends Activity implements NativePlayer.Host {
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                pageCrashed(view);
+                return true;                                                  // sicer Android zapre celo aplikacijo
+            }
+
+            @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 if (HOST.equals(u.getHost()) && "/__media".equals(u.getPath())) return serveMedia(req);
@@ -143,8 +151,27 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         });
 
         dropOldHtml();                                                    // pred nalaganjem, sicer se po posodobitvi še enkrat odpre stara stran
-        if (state != null) web.restoreState(state);
-        else web.loadUrl(ORIGIN + "/index.html");
+        if (state == null || web.restoreState(state) == null) web.loadUrl(ORIGIN + "/index.html");
+    }
+
+    /** Stran se je sesula (npr. premalo pomnilnika pri 4K videu): opozori na trak in ponudi ponovni zagon. Vadba je shranjena sproti (vsako minuto). */
+    void pageCrashed(WebView view) {
+        if (view != web || web == null) return;
+        if (fileCb != null) fileCb = null;
+        mediaCall = null;
+        web = null;
+        ble.shutdown();
+        if (player != null) player.close();
+        root.removeView(view);
+        view.destroy();
+        if (isFinishing()) return;
+        tts.speak(t("Pozor. Aplikacija se je ustavila. Če trak teče, pritisni tipko Stop na konzoli.", "Warning. The app has stopped. If the belt is running, press the Stop key on the console."), en ? "en-US" : "sl-SI", 1f);
+        new AlertDialog.Builder(this)
+                .setTitle(t("⚠ Prikaz se je ustavil", "⚠ The display has stopped"))
+                .setMessage(t("Aplikacija nima več povezave s stezo. Če trak teče, pritisni tipko Stop na konzoli.", "The app is no longer connected to the treadmill. If the belt is running, press the Stop key on the console."))
+                .setCancelable(false)
+                .setPositiveButton(t("Znova odpri", "Reopen"), (d, w) -> recreate())
+                .show();
     }
 
     // ------------------------------------------------------------------ vgrajen predvajalnik: slika pod prosojno stranjo
@@ -159,7 +186,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
                 root.addView(videoView, 0, new FrameLayout.LayoutParams(1, 1, Gravity.CENTER));
             }
             fitVideo();
-            web.setBackgroundColor(Color.TRANSPARENT);
+            if (web != null) web.setBackgroundColor(Color.TRANSPARENT);
         });
     }
 
@@ -167,7 +194,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
     public void hideVideo() {
         runOnUiThread(() -> {
             if (videoView != null) { root.removeView(videoView); videoView = null; }
-            web.setBackgroundColor(Color.BLACK);
+            if (web != null) web.setBackgroundColor(Color.BLACK);
         });
     }
 
@@ -339,7 +366,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
             data = o.toString();
         }
         final String js = "window.__app&&window.__app._res(" + JSONObject.quote(id) + ",true," + data + ")";
-        runOnUiThread(() -> web.evaluateJavascript(js, null));
+        runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
     }
 
     boolean mediaOk(String us) {
@@ -373,6 +400,16 @@ public class MainActivity extends Activity implements NativePlayer.Host {
                 try (java.io.OutputStream o = getContentResolver().openOutputStream(u)) { if (o == null) return null; o.write(data); }
                 return "Download/Trakorama/" + name;
             }
+            if (canWriteDownloads()) {                                          // Android 6–9: javna mapa Prenosi, ostane tudi po odstranitvi aplikacije
+                File p = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Trakorama");
+                p.mkdirs();
+                File f = new File(p, name);
+                try (FileOutputStream o = new FileOutputStream(f)) {
+                    o.write(data);
+                    android.media.MediaScannerConnection.scanFile(this, new String[]{f.getAbsolutePath()}, new String[]{mime}, null);
+                    return f.getAbsolutePath();
+                } catch (IOException ignored) { }                               // ni uspelo: zasebna mapa spodaj
+            }
             File d = getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS);
             if (d == null) return null;
             d.mkdirs();
@@ -382,7 +419,17 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         } catch (Exception e) { return null; }
     }
 
+    boolean canWriteDownloads() {
+        return Build.VERSION.SDK_INT >= 29 || checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED;
+    }
+
     void saveFile(String name, String mime, String text) {
+        if (canWriteDownloads()) { saveFileNow(name, mime, text); return; }
+        pendingSave = () -> saveFileNow(name, mime, text);
+        requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, REQ_PERM_SAVE);
+    }
+
+    void saveFileNow(String name, String mime, String text) {
         final String n = safeName(name);
         final byte[] data = text.getBytes(StandardCharsets.UTF_8);
         String where = saveToDownloads(n, mime, data);
@@ -390,7 +437,8 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         catch (Exception ignored) { }
         AlertDialog.Builder b = new AlertDialog.Builder(this)
                 .setTitle(where != null ? t("Shranjeno", "Saved") : t("Datoteka je pripravljena", "File ready"))
-                .setMessage(where != null ? where : n)
+                .setMessage((where != null ? where : n) + (where != null && where.contains("/Android/data/")
+                        ? t("\n\nPozor: ta mapa se izbriše, če aplikacijo odstraniš. Uporabi »Deli« ali »Shrani kot«.", "\n\nNote: this folder is deleted if you uninstall the app. Use Share or Save as.") : ""))
                 .setPositiveButton(t("Deli …", "Share …"), (d, w) -> share(n, mime))
                 .setNeutralButton(t("Shrani kot …", "Save as …"), (d, w) -> saveAs(n, mime, data))
                 .setNegativeButton(t("V redu", "OK"), null);
@@ -564,7 +612,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
 
     /** Preprost izbirnik datotek (mape na napravi in USB ključkih). */
     void browseFiles() {
-        if (!granted(filePerms()) && Build.VERSION.SDK_INT >= 23) {
+        if (!allFiles() && !granted(filePerms()) && Build.VERSION.SDK_INT >= 23) {
             requestPermissions(filePerms(), REQ_PERM_FILES);
             return;
         }
@@ -587,11 +635,26 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         showDir(null, roots);
     }
 
+    /** Android 11+: ali aplikacija vidi vse datoteke (tudi GPX in .lrf), ne le medijskih. */
+    boolean allFiles() { return Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager(); }
+
+    void askAllFiles() {
+        waitAllFiles = true;
+        for (Intent i : new Intent[]{ new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION", Uri.parse("package:" + getPackageName())),
+                new Intent("android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION") }) {
+            try { startActivity(i); return; } catch (Exception ignored) { }     // na nekaterih TV tega zaslona ni
+        }
+        waitAllFiles = false;
+        toast(t("Vklopi v nastavitvah naprave: Aplikacije → Poseben dostop → Dostop do vseh datotek → Trakorama.", "Turn it on in the device settings: Apps → Special app access → All files access → Trakorama."));
+        browseFiles();
+    }
+
     void showDir(final File dir, List<File> rootList) {
         final List<File> items = new ArrayList<>();
         final List<String> labels = new ArrayList<>();
         if (dir == null) {
             for (File r : rootList) { items.add(r); labels.add("📁 " + r.getAbsolutePath()); }
+            if (Build.VERSION.SDK_INT >= 30 && !allFiles()) { items.add(null); labels.add(fileVideo ? t("🔓 Ne vidiš datoteke (npr. .lrf)? Dovoli dostop …", "🔓 File missing (e.g. .lrf)? Allow access …") : t("🔓 Ne vidiš datoteke? Dovoli dostop …", "🔓 File missing? Allow access …")); }
         } else {
             File parent = dir.getParentFile();
             items.add(parent != null && parent.canRead() ? parent : null);
@@ -611,7 +674,8 @@ public class MainActivity extends Activity implements NativePlayer.Host {
                 .setTitle(dir == null ? (mediaCall != null ? t("Izberi video", "Choose video") : pickingHtml ? t("Izberi trakorama.html", "Choose trakorama.html") : fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")) : dir.getAbsolutePath())
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     File f = items.get(which);
-                    if (f == null) showDir(null, roots);
+                    if (f == null && dir == null) askAllFiles();
+                    else if (f == null) showDir(null, roots);
                     else if (f.isDirectory()) showDir(f, roots);
                     else if (pickingHtml) loadHtmlFrom(Uri.fromFile(f));
                     else if (mediaCall != null) resolveMedia(Uri.fromFile(f).toString(), f.getName(), f.length(), true);
@@ -642,6 +706,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         boolean ok = res.length > 0;
         for (int r : res) if (r != PackageManager.PERMISSION_GRANTED) ok = false;
         if (req == REQ_PERM_BLE) ble.onPermissionResult(ok);
+        else if (req == REQ_PERM_SAVE) { Runnable r = pendingSave; pendingSave = null; if (r != null) r.run(); }   // brez dovoljenja: zasebna mapa z opozorilom
         else if (req == REQ_PERM_FILES) {
             if (ok) browseFiles();
             else {                                                            // brez dovoljenja: video še vedno lahko poda druga aplikacija
@@ -684,6 +749,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         super.onResume();
         if (web != null) web.onResume();
         hideSystemUi();
+        if (waitAllFiles) { waitAllFiles = false; if (mediaCall != null || fileCb != null || pickingHtml) browseFiles(); }
     }
 
     @Override
