@@ -152,6 +152,10 @@ gradle :app:assembleRelease
 
 The project was previously called Domyos Trail, so the package name is still `si.domyostrail.app`.
 
+## Support
+
+Trakorama is free. If you enjoy it, you can [support its development on Ko-fi](https://ko-fi.com/zagor256).
+
 ## Credits and licence
 
 The Domyos treadmill protocol is based on the work of the [qdomyos-zwift](https://github.com/cagnulein/qdomyos-zwift) project. Map data © OpenStreetMap contributors. Elevation data: [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Mapzen, with SRTM, EU-DEM and other sources).
