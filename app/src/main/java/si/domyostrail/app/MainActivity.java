@@ -372,6 +372,32 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
     }
 
+    /** Datoteka za naslov videa; tudi za sistemski izbirnik, kadar je video v pomnilniku ali na ključku. */
+    File fileOf(Uri u) {
+        if ("file".equals(u.getScheme())) return new File(u.getPath());
+        if (!"com.android.externalstorage.documents".equals(u.getAuthority())) return null;
+        String id = android.provider.DocumentsContract.getDocumentId(u);      // npr. primary:Movies/tek.mp4 ali 1A2B-3C4D:tek.mp4
+        int c = id.indexOf(':');
+        if (c < 0) return null;
+        return new File("primary".equals(id.substring(0, c)) ? Environment.getExternalStorageDirectory() : new File("/storage/" + id.substring(0, c)), id.substring(c + 1));
+    }
+
+    String siblingRoute(String us) {
+        try {
+            File v = fileOf(Uri.parse(us));
+            File dir = v == null ? null : v.getParentFile();
+            File[] fs = dir == null ? null : dir.listFiles();
+            String base = v == null ? "" : v.getName().replaceAll("\\.[^.]+$", "");
+            if (fs != null) for (String ext : new String[]{".gpx", ".tcx", ".kml"}) for (File f : fs) {
+                if (!f.isFile() || !f.getName().equalsIgnoreCase(base + ext) || f.length() > 30000000L) continue;
+                byte[] b = new byte[(int) f.length()];
+                try (java.io.DataInputStream in = new java.io.DataInputStream(new java.io.FileInputStream(f))) { in.readFully(b); }
+                return new JSONObject().put("name", f.getName()).put("text", new String(b, "UTF-8")).toString();
+            }
+            return Build.VERSION.SDK_INT >= 30 && !allFiles() ? "{\"blocked\":true}" : "";
+        } catch (Exception e) { return ""; }
+    }
+
     boolean mediaOk(String us) {
         try {
             Uri u = Uri.parse(us);
@@ -801,6 +827,10 @@ public class MainActivity extends Activity implements NativePlayer.Host {
 
         @JavascriptInterface
         public void pickMedia(String callId, String kind, String lang) { en = !"sl".equals(lang); runOnUiThread(() -> MainActivity.this.pickMedia(callId)); }
+
+        /** Pot (GPX, TCX ali KML) z istim imenom v isti mapi kot video: {name, text}; {blocked:true}, če aplikacija takih datotek ne vidi; prazno, če je ni. */
+        @JavascriptInterface
+        public String siblingRoute(String uri) { return MainActivity.this.siblingRoute(uri); }
 
         @JavascriptInterface
         public boolean mediaOk(String uri) { return MainActivity.this.mediaOk(uri); }

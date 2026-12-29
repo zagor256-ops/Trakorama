@@ -14,6 +14,7 @@ Author: Primož Škarget
 - **Automatic incline** from the GPX elevation, smoothed to protect the incline motor.
 - **Climb difficulty:** scale the climbs from 100 % (real) down to 0 % (flat), under **More route options** or **Settings → Treadmill**. Running and cycling, and each profile, keep their own value.
 - **Exercise bikes with resistance levels** (such as Domyos EB140): climbs change the level. Set the level on the flat and the number of levels under **Settings → Treadmill**. The + and − keys on a Domyos bike's console shift the resistance for the rest of the ride.
+- **Matching route:** when you open a video in the Android app, a GPX, TCX or KML with the same name in the same folder loads too. In a desktop browser, select both files together.
 - **On-screen data:** speed, pace, distance, time to go, incline, heart rate zones, power, calories, map and a route profile coloured by gradient.
 - **Virtual opponents:** runners at a steady pace, random runners, runners matched to your own speed, or the ghost of a previous workout. They appear on the video and on a live leaderboard.
 - **Laps:** repeat a short route up to 20 times.
@@ -22,7 +23,7 @@ Author: Primož Škarget
 - **Profiles:** each runner has separate settings, opponents, records and history.
 - **History and records,** with TCX export for services such as Strava and Garmin Connect.
 - **Bike mode** for FTMS smart trainers (experimental, not yet tested on a real trainer).
-- **Drawn scenery:** no video? The app draws a 3D road from the GPX, with the real bends and climbs. The surroundings are made up, or real if you download them: forest, water, fields, buildings and road surface from OpenStreetMap, and hills from public elevation data. Tested on Nvidia Shield.
+- **Drawn scenery:** no video? The app draws a 3D road from the GPX, with the real bends and climbs. It uses WebGL 2; devices without it get a simpler drawing. The surroundings are made up, or real if you download them: forest, water, fields, orchards, trees, side roads and junctions, road width, markings and pavements, buildings with their size, height and colours, fences, power lines, level crossings and place-name signs from OpenStreetMap, and hills from public elevation data. Tested on Nvidia Shield.
 - Metric or imperial units, dark or light theme.
 
 ### Bike mode
@@ -40,7 +41,7 @@ Switch the sport to cycling in the settings and the app shows speed, cadence and
 | **Route** | A GPX, TCX or KML track, with a matching video file (MP4) or without one. No videos are included. |
 | **Optional** | A Bluetooth heart rate monitor |
 
-To run a track without a video, choose **No video: drawn scenery**. With **Download real surroundings**, the scenery follows OpenStreetMap and the real terrain. This needs internet once; the result is saved with the route. The area of the route is sent to two public servers (Overpass and AWS Terrain Tiles).
+To run a track without a video, choose **No video: drawn scenery**. With **Download real surroundings**, the scenery follows OpenStreetMap and the real terrain. Routes downloaded with an older version show **Update surroundings**, which adds roads, buildings and fences. This needs internet once; the result is saved with the route. The area of the route is sent to two public servers (Overpass and AWS Terrain Tiles).
 
 A video without a track also works: enter the route length under **Video only**. There is then no incline or map.
 

@@ -139,6 +139,7 @@
         var base = ''; try { base = AndroidApp.mediaBase ? AndroidApp.mediaBase() : ''; } catch (_) {}
         return (base || '/__media?u=') + encodeURIComponent(uri);
       },
+      route: function (uri) { try { return AndroidApp.siblingRoute ? JSON.parse(AndroidApp.siblingRoute(uri) || 'null') : null; } catch (_) { return null; } },   // GPX z istim imenom ob videu
       ok: function (uri) { try { return !!AndroidApp.mediaOk(uri); } catch (_) { return false; } },
     };
   }
