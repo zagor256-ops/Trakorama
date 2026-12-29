@@ -71,6 +71,8 @@ public class MainActivity extends Activity implements NativePlayer.Host {
     int videoW, videoH;
     ValueCallback<Uri[]> fileCb;
     boolean fileVideo;
+    boolean fileJson;                                                     // varnostna kopija
+    static final File ALLOW = new File("/?dovoli");                        // vrstica »Dovoli dostop« na seznamu map
     boolean pickingHtml;                                                  // izbira nove različice strani (HTML)
     volatile boolean en = true;                                                    // jezik sporočil aplikacije
     String mediaCall;                                                     // izbira videa za stran (zapomni si ga)
@@ -316,6 +318,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         mediaCall = callId;
         pickingHtml = false;
         fileVideo = true;
+        fileJson = false;
         if (isTv()) { browseFiles(); return; }                               // na TV vgrajen izbirnik: sistemskega (Datoteke) ni mogoče upravljati z daljincem
         if (!systemMediaPicker()) browseFiles();                              // vgrajen izbirnik: pot do datoteke ostane veljavna
     }
@@ -488,16 +491,11 @@ public class MainActivity extends Activity implements NativePlayer.Host {
 
     void pickHtml() {
         if (fileCb != null) { fileCb.onReceiveValue(null); fileCb = null; }
+        if (mediaCall != null) resolveMedia(null, null, 0, false);
         pickingHtml = true;
         fileVideo = false;
-        Intent i = new Intent(Intent.ACTION_GET_CONTENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType("*/*");
-        if (i.resolveActivity(getPackageManager()) != null) {
-            try { startActivityForResult(Intent.createChooser(i, t("Izberi trakorama.html", "Choose trakorama.html")), REQ_FILE); return; }
-            catch (ActivityNotFoundException ignored) { }
-        }
-        browseFiles();
+        fileJson = false;
+        openPicker();
     }
 
     void loadHtmlFrom(Uri u) {
@@ -561,22 +559,34 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         if (fileCb != null) fileCb.onReceiveValue(null);
         fileCb = cb;
         fileVideo = false;
+        fileJson = false;
         pickingHtml = false;
         if (mediaCall != null) resolveMedia(null, null, 0, false);
         String[] acc = p.getAcceptTypes();
-        if (acc != null) for (String a : acc) if (a != null && a.contains("video")) fileVideo = true;
+        if (acc != null) for (String a : acc) if (a != null) { if (a.contains("video")) fileVideo = true; else if (a.contains("json")) fileJson = true; }
+        openPicker();
+        return true;
+    }
 
+    /** Na TV vgrajen seznam map (sistemskega ni mogoče upravljati z daljincem), na telefonu in tablici sistemski izbirnik. */
+    void openPicker() {
+        if (isTv() || !otherPicker()) browseFiles();
+    }
+
+    String pickTitle() {
+        return pickingHtml ? t("Izberi trakorama.html", "Choose trakorama.html") : fileVideo || mediaCall != null ? t("Izberi video", "Choose video")
+                : fileJson ? t("Izberi varnostno kopijo (.json)", "Choose a backup (.json)") : t("Izberi GPX", "Choose GPX");
+    }
+
+    /** Sistemski izbirnik ali druga aplikacija; false, če na napravi ni nobene. */
+    boolean otherPicker() {
+        if (mediaCall != null) return systemMediaPicker();
         Intent i = new Intent(Intent.ACTION_GET_CONTENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType(fileVideo ? "video/*" : "*/*");
-        if (i.resolveActivity(getPackageManager()) != null) {
-            try {
-                startActivityForResult(Intent.createChooser(i, fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")), REQ_FILE);
-                return true;
-            } catch (ActivityNotFoundException ignored) { }
-        }
-        browseFiles();                                                       // na TV pogosto ni sistemskega izbirnika
-        return true;
+        if (i.resolveActivity(getPackageManager()) == null) return false;
+        try { startActivityForResult(Intent.createChooser(i, pickTitle()), REQ_FILE); return true; }
+        catch (ActivityNotFoundException e) { return false; }
     }
 
     @Override
@@ -612,7 +622,8 @@ public class MainActivity extends Activity implements NativePlayer.Host {
 
     /** Preprost izbirnik datotek (mape na napravi in USB ključkih). */
     void browseFiles() {
-        if (!allFiles() && !granted(filePerms()) && Build.VERSION.SDK_INT >= 23) {
+        boolean useless = Build.VERSION.SDK_INT >= 33 && !fileVideo;         // Android 13+: dovoljenje za video pri GPX ne pomaga, pomaga le dostop do vseh datotek
+        if (!allFiles() && !useless && !granted(filePerms()) && Build.VERSION.SDK_INT >= 23) {
             requestPermissions(filePerms(), REQ_PERM_FILES);
             return;
         }
@@ -632,7 +643,9 @@ public class MainActivity extends Activity implements NativePlayer.Host {
                 if (d != null && d.canRead() && !roots.contains(d)) roots.add(d);
             }
         }
-        showDir(null, roots);
+        String last = getSharedPreferences("files", MODE_PRIVATE).getString("dir", null);   // začnemo v mapi zadnje izbire (video in GPX sta pogosto skupaj)
+        File ld = last == null ? null : new File(last);
+        showDir(ld != null && ld.isDirectory() && ld.canRead() ? ld : null, roots);
     }
 
     /** Android 11+: ali aplikacija vidi vse datoteke (tudi GPX in .lrf), ne le medijskih. */
@@ -652,9 +665,15 @@ public class MainActivity extends Activity implements NativePlayer.Host {
     void showDir(final File dir, List<File> rootList) {
         final List<File> items = new ArrayList<>();
         final List<String> labels = new ArrayList<>();
+        final boolean needAll = Build.VERSION.SDK_INT >= 30 && !allFiles();
+        if (needAll && !fileVideo) {                                          // brez tega Android v mapah skrije vse razen videa, slik in glasbe
+            items.add(ALLOW);
+            String k = pickingHtml ? ".html" : fileJson ? ".json" : "GPX";
+            labels.add(t("🔓 Android skriva datoteke " + k + ". Dovoli dostop …", "🔓 Android hides " + k + " files. Allow access …"));
+        }
         if (dir == null) {
             for (File r : rootList) { items.add(r); labels.add("📁 " + r.getAbsolutePath()); }
-            if (Build.VERSION.SDK_INT >= 30 && !allFiles()) { items.add(null); labels.add(fileVideo ? t("🔓 Ne vidiš datoteke (npr. .lrf)? Dovoli dostop …", "🔓 File missing (e.g. .lrf)? Allow access …") : t("🔓 Ne vidiš datoteke? Dovoli dostop …", "🔓 File missing? Allow access …")); }
+            if (needAll && fileVideo) { items.add(ALLOW); labels.add(t("🔓 Ne vidiš datoteke (npr. .lrf)? Dovoli dostop …", "🔓 File missing (e.g. .lrf)? Allow access …")); }
         } else {
             File parent = dir.getParentFile();
             items.add(parent != null && parent.canRead() ? parent : null);
@@ -671,19 +690,20 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         }
         final List<File> roots = rootList;
         AlertDialog.Builder b = new AlertDialog.Builder(this)
-                .setTitle(dir == null ? (mediaCall != null ? t("Izberi video", "Choose video") : pickingHtml ? t("Izberi trakorama.html", "Choose trakorama.html") : fileVideo ? t("Izberi video", "Choose video") : t("Izberi GPX", "Choose GPX")) : dir.getAbsolutePath())
+                .setTitle(dir == null ? pickTitle() : pickTitle() + "\n" + dir.getAbsolutePath())
                 .setItems(labels.toArray(new String[0]), (d, which) -> {
                     File f = items.get(which);
-                    if (f == null && dir == null) askAllFiles();
-                    else if (f == null) showDir(null, roots);
-                    else if (f.isDirectory()) showDir(f, roots);
-                    else if (pickingHtml) loadHtmlFrom(Uri.fromFile(f));
+                    if (f == ALLOW) { askAllFiles(); return; }
+                    if (f == null) { showDir(null, roots); return; }
+                    if (f.isDirectory()) { showDir(f, roots); return; }
+                    if (f.getParent() != null) getSharedPreferences("files", MODE_PRIVATE).edit().putString("dir", f.getParent()).apply();
+                    if (pickingHtml) loadHtmlFrom(Uri.fromFile(f));
                     else if (mediaCall != null) resolveMedia(Uri.fromFile(f).toString(), f.getName(), f.length(), true);
                     else if (fileCb != null) { fileCb.onReceiveValue(new Uri[]{Uri.fromFile(f)}); fileCb = null; }
                 })
                 .setNegativeButton(t("Prekliči", "Cancel"), (d, w) -> cancelFile())
                 .setOnCancelListener(d -> cancelFile());
-        if (mediaCall != null && isTv()) b.setNeutralButton(t("Druga aplikacija …", "Other app …"), (d, w) -> { if (!systemMediaPicker()) { toast(t("Ni druge aplikacije za izbiro datotek.", "No other app to choose files with.")); browseFiles(); } });
+        if (isTv()) b.setNeutralButton(t("Druga aplikacija …", "Other app …"), (d, w) -> { if (!otherPicker()) { toast(t("Ni druge aplikacije za izbiro datotek.", "No other app to choose files with.")); browseFiles(); } });
         b.show();
     }
 
@@ -691,6 +711,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         String n = name.toLowerCase(Locale.ROOT);
         if (pickingHtml) return n.endsWith(".html") || n.endsWith(".htm");
         if (fileVideo) return n.endsWith(".mp4") || n.endsWith(".m4v") || n.endsWith(".mov") || n.endsWith(".webm") || n.endsWith(".mkv") || n.endsWith(".lrf");
+        if (fileJson) return n.endsWith(".json");
         return n.endsWith(".gpx") || n.endsWith(".tcx") || n.endsWith(".kml") || n.endsWith(".xml");
     }
 
@@ -710,8 +731,8 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         else if (req == REQ_PERM_FILES) {
             if (ok) browseFiles();
             else {                                                            // brez dovoljenja: video še vedno lahko poda druga aplikacija
-                boolean other = mediaCall != null && systemMediaPicker();
-                toast(other ? t("Brez dostopa do datotek izberi video z drugo aplikacijo.", "Without file access, choose the video with another app.")
+                boolean other = otherPicker();
+                toast(other ? t("Brez dostopa do datotek izberi datoteko z drugo aplikacijo.", "Without file access, choose the file with another app.")
                         : t("Dostop do datotek ni dovoljen. Vklopi ga v nastavitvah naprave: Aplikacije → Trakorama → Dovoljenja.", "File access is not allowed. Turn it on in the device settings: Apps → Trakorama → Permissions."));
                 if (!other) cancelFile();
             }

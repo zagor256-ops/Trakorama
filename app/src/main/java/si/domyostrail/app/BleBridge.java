@@ -374,7 +374,11 @@ public class BleBridge {
                 ui.post(() -> {
                     if (c.gatt != g || c.connectCall == null) return;
                     String cid = c.connectCall; c.connectCall = null;
-                    if (status == BluetoothGatt.GATT_SUCCESS) { c.connected = true; resolve(cid, null); }
+                    if (status == BluetoothGatt.GATT_SUCCESS) {
+                        c.connected = true;
+                        try { g.requestConnectionPriority(BluetoothGatt.CONNECTION_PRIORITY_HIGH); } catch (Exception ignored) { }   // krajši razmiki: manj izgubljenih ukazov
+                        resolve(cid, null);
+                    }
                     else { closeConn(c, false); reject(cid, "NetworkError", "Storitev ni najdena (koda " + status + ")"); }
                 });
             }

@@ -13,6 +13,7 @@ Author: Primož Škarget
 - **Video that follows your speed.** Run faster and the video plays faster; stop and it pauses.
 - **Automatic incline** from the GPX elevation, smoothed to protect the incline motor.
 - **Climb difficulty:** scale the climbs from 100 % (real) down to 0 % (flat), under **More route options** or **Settings → Treadmill**. Running and cycling, and each profile, keep their own value.
+- **Exercise bikes with resistance levels** (such as Domyos EB140): climbs change the level. Set the level on the flat and the number of levels under **Settings → Treadmill**. The + and − keys on a Domyos bike's console shift the resistance for the rest of the ride.
 - **On-screen data:** speed, pace, distance, time to go, incline, heart rate zones, power, calories, map and a route profile coloured by gradient.
 - **Virtual opponents:** runners at a steady pace, random runners, runners matched to your own speed, or the ghost of a previous workout. They appear on the video and on a live leaderboard.
 - **Laps:** repeat a short route up to 20 times.
@@ -121,7 +122,7 @@ After the finish, the incline goes to 0 % and the belt slows to walking speed fo
 |---|---|
 | The treadmill is not found | Close other apps connected to it (E-Connected, Kinomap, QZ). On Android 11 or older, turn on location, which Android requires for Bluetooth scanning. |
 | The console shows calories instead of kilometres | Change **Settings → Treadmill → Kilometres and calories on the treadmill console**. |
-| The built-in file picker does not show GPX or `.lrf` files | Android 11 or newer shows apps only media files. Choose **File missing? Allow access** in the first list, or turn on **All files access** for Trakorama in the device settings. |
+| The built-in file list does not show GPX, backup or `.lrf` files | Android 11 or newer shows apps only media files. Choose the **🔓 … Allow access** line in the list, or turn on **All files access** for Trakorama in the device settings. |
 | The incline changes too often | Set **Incline responsiveness** to **calm**. |
 | The video stutters | Set **Settings → Light display** to **Always on**. It turns itself on when the device cannot keep up. |
 | The picture is black or green | Common with 4K, HEVC or 10-bit footage. In the Android app, set **Settings → Video player** to **Android** (plays without sound). If that does not help, the device cannot decode the video: convert it to MP4 (H.264, 1080p, 30 fps), use the camera's low-resolution `.lrf` file (DJI), or choose the drawn scenery. |
