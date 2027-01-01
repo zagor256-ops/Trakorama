@@ -257,6 +257,34 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         }
     }
 
+    /**
+     * Del datoteke s strežnika, prikazan kot tok od začetka datoteke: prvih "gap" bajtov je praznih.
+     * WebView pri zahtevi Range sam preskoči začetek obsega, zato bi bil pri golem odgovoru 206 preskočen dvakrat.
+     */
+    static class Shifted extends FilterInputStream {
+        long gap, left;
+        Shifted(InputStream in, long gap, long end) { super(in); this.gap = gap; left = end; }          // end: dolžina skupaj s praznim začetkom
+        @Override public int available() { return (int) Math.min(Math.max(left, 0), Integer.MAX_VALUE); }
+        @Override public long skip(long n) throws IOException {
+            long done = 0;
+            if (gap > 0) { done = Math.min(n, gap); gap -= done; left -= done; }
+            byte[] b = new byte[16384];
+            while (done < n) { int k = read(b, 0, (int) Math.min(b.length, n - done)); if (k < 0) break; done += k; }
+            return done;
+        }
+        @Override public int read() throws IOException { byte[] b = new byte[1]; return read(b, 0, 1) < 0 ? -1 : b[0] & 255; }
+        @Override public int read(byte[] b, int off, int len) throws IOException {
+            if (len == 0) return 0;
+            if (left <= 0) return -1;
+            int n = (int) Math.min(len, left);
+            if (gap > 0) { n = (int) Math.min(n, gap); java.util.Arrays.fill(b, off, off + n, (byte) 0); gap -= n; left -= n; return n; }
+            n = super.read(b, off, n);
+            if (n > 0) left -= n;
+            return n;
+        }
+        @Override public boolean markSupported() { return false; }
+    }
+
     WebResourceResponse serveMedia(WebResourceRequest req) {
         Map<String, String> h = new HashMap<>();
         try {
@@ -383,9 +411,19 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         try {
             java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u.toString()).openConnection();
             c.setConnectTimeout(12000); c.setReadTimeout(30000);
-            for (java.util.Map.Entry<String, String> e : req.getRequestHeaders().entrySet()) if ("Range".equalsIgnoreCase(e.getKey())) c.setRequestProperty("Range", e.getValue());
+            long a = -1, b = -1;                                                  // zahtevani obseg bajtov
+            for (java.util.Map.Entry<String, String> e : req.getRequestHeaders().entrySet()) if ("Range".equalsIgnoreCase(e.getKey())) {
+                c.setRequestProperty("Range", e.getValue());
+                java.util.regex.Matcher m = java.util.regex.Pattern.compile("bytes=(\\d+)-(\\d+)").matcher(e.getValue().trim());
+                if (m.matches()) { a = Long.parseLong(m.group(1)); b = Long.parseLong(m.group(2)); }
+            }
             int code = c.getResponseCode();
             java.io.InputStream in = code >= 400 ? new java.io.ByteArrayInputStream(new byte[0]) : c.getInputStream();
+            if (a >= 0 && (code == 206 || code == 200)) {                          // 200: strežnik je poslal celo datoteko
+                in = new Shifted(in, code == 206 ? a : 0, b + 1);
+                code = 206;
+                hd.put("Content-Range", "bytes " + a + "-" + b + "/*");
+            }
             String type = c.getContentType();
             return new WebResourceResponse(type == null ? "application/octet-stream" : type.split(";")[0], null, code, code >= 400 ? "Error" : code == 206 ? "Partial Content" : "OK", hd, in);
         } catch (Exception e) { return null; }                                   // null: poskusi spletni pogled sam
