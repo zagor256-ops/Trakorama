@@ -1,0 +1,25 @@
+{
+  "manifest_version": 3,
+  "name": "Trakorama: letalski posnetek",
+  "description": "Aplikaciji Trakorama dovoli prenos javnega letalskega posnetka, višin, terena in obrisov stavb z državnih strežnikov. Nič drugega ne bere in ne pošilja.",
+  "version": "1.3",
+  "minimum_chrome_version": "101",
+  "permissions": [
+    "declarativeNetRequest"
+  ],
+  "host_permissions": [
+    "https://geohub.gov.si/*",
+    "https://ipi.eprostor.gov.si/*",
+    "http://127.0.0.1/*",
+    "http://localhost/*"
+  ],
+  "declarative_net_request": {
+    "rule_resources": [
+      {
+        "id": "posnetek",
+        "enabled": true,
+        "path": "pravila.json"
+      }
+    ]
+  }
+}

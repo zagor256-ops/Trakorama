@@ -1,0 +1,23 @@
+Dodatek za Chrome: letalski posnetek, višine in stavbe v Trakorami (različica 1.3)
+
+Zakaj: državna strežnika slike pošljeta, a brskalniku ne dovolita, da jih
+aplikacija uporabi. Dodatek to dovoli samo za posnetek, lidarske višine, teren in obrise stavb
+iz katastra (geohub.gov.si in
+ipi.eprostor.gov.si). Ničesar ne bere in ničesar ne pošilja.
+
+Posodobitev s prejšnje različice:
+- Staro mapo "chrome-posnetek" zamenjaj z novo na istem mestu.
+- Na chrome://extensions klikni krožno puščico pri dodatku; pisati mora 1.3.
+
+Prva namestitev:
+1. Razširi ZIP in mapo "chrome-posnetek" premakni tja, kjer bo ostala,
+   na primer v Dokumente. Če jo pozneje izbrišeš, dodatek neha delovati.
+2. V Chromu odpri naslov  chrome://extensions
+3. Desno zgoraj vklopi "Razvijalski način" (Developer mode).
+4. Klikni "Naloži razpakirano" (Load unpacked) in izberi mapo
+   "chrome-posnetek".
+5. Odpri trakorama.html, izberi pot in pritisni
+   "Dodaj letalski posnetek tal" ali "Dodaj prave višine hiš in dreves".
+
+Posnetek se prenese enkrat in ostane shranjen, zato lahko dodatek potem
+izklopiš.

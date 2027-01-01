@@ -128,6 +128,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
                 if (HOST.equals(u.getHost()) && "/__media".equals(u.getPath())) return serveMedia(req);
+                if ("geohub.gov.si".equals(u.getHost()) || ("ipi.eprostor.gov.si".equals(u.getHost()) && (String.valueOf(u.getPath()).startsWith("/javne-datoteke/") || String.valueOf(u.getPath()).startsWith("/wfs-si-gurs-kn/") || String.valueOf(u.getPath()).startsWith("/wms-si-gurs-dts/")))) return openData(u, req);
                 return serve(u);
             }
 
@@ -370,6 +371,24 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         }
         final String js = "window.__app&&window.__app._res(" + JSONObject.quote(id) + ",true," + data + ")";
         runOnUiThread(() -> { if (web != null) web.evaluateJavascript(js, null); });
+    }
+
+    /** Državni ortofoto in lidar: prenesemo ju tu, da prenos ni odvisen od pravil strežnika za spletne strani. */
+    WebResourceResponse openData(Uri u, WebResourceRequest req) {
+        java.util.Map<String, String> hd = new java.util.HashMap<>();
+        hd.put("Access-Control-Allow-Origin", "*");
+        hd.put("Access-Control-Allow-Headers", "Range");
+        if ("OPTIONS".equals(req.getMethod())) return new WebResourceResponse("text/plain", null, 200, "OK", hd, new java.io.ByteArrayInputStream(new byte[0]));
+        if (!"GET".equals(req.getMethod())) return null;
+        try {
+            java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(u.toString()).openConnection();
+            c.setConnectTimeout(12000); c.setReadTimeout(30000);
+            for (java.util.Map.Entry<String, String> e : req.getRequestHeaders().entrySet()) if ("Range".equalsIgnoreCase(e.getKey())) c.setRequestProperty("Range", e.getValue());
+            int code = c.getResponseCode();
+            java.io.InputStream in = code >= 400 ? new java.io.ByteArrayInputStream(new byte[0]) : c.getInputStream();
+            String type = c.getContentType();
+            return new WebResourceResponse(type == null ? "application/octet-stream" : type.split(";")[0], null, code, code >= 400 ? "Error" : code == 206 ? "Partial Content" : "OK", hd, in);
+        } catch (Exception e) { return null; }                                   // null: poskusi spletni pogled sam
     }
 
     /** Datoteka za naslov videa; tudi za sistemski izbirnik, kadar je video v pomnilniku ali na ključku. */

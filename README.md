@@ -23,7 +23,7 @@ Author: Primož Škarget
 - **Profiles:** each runner has separate settings, opponents, records and history.
 - **History and records,** with TCX export for services such as Strava and Garmin Connect.
 - **Bike mode** for FTMS smart trainers (experimental, not yet tested on a real trainer).
-- **Drawn scenery:** no video? The app draws a 3D road from the GPX, with the real bends and climbs. It uses WebGL 2; devices without it get a simpler drawing. The surroundings are made up, or real if you download them: forest, water, fields, orchards, trees, side roads and junctions, road width, markings and pavements, buildings with their size, height and colours, fences, power lines, level crossings and place-name signs from OpenStreetMap, and hills from public elevation data. Tested on Nvidia Shield.
+- **Drawn scenery:** no video? The app draws a 3D road from the GPX, with the real bends and climbs. It uses WebGL 2; devices without it get a simpler drawing. The surroundings are made up, or real if you download them: forest, water, fields, orchards, trees, side roads and junctions, road width, markings and pavements, buildings with their size, height and colours, fences, power lines, level crossings, street lamps, crossings, bus stops, benches, wayside shrines, and place, street and shop names from OpenStreetMap, and hills from public elevation data. Tested on Nvidia Shield.
 - Metric or imperial units, dark or light theme.
 
 ### Bike mode
@@ -41,7 +41,27 @@ Switch the sport to cycling in the settings and the app shows speed, cadence and
 | **Route** | A GPX, TCX or KML track, with a matching video file (MP4) or without one. No videos are included. |
 | **Optional** | A Bluetooth heart rate monitor |
 
-To run a track without a video, choose **No video: drawn scenery**. With **Download real surroundings**, the scenery follows OpenStreetMap and the real terrain. Routes downloaded with an older version show **Update surroundings**, which adds roads, buildings and fences. This needs internet once; the result is saved with the route. The area of the route is sent to two public servers (Overpass and AWS Terrain Tiles).
+To run a track without a video, choose **No video: drawn scenery**. With **Download real surroundings**, the scenery follows OpenStreetMap and the real terrain. Routes downloaded with an older version show **Update surroundings**, which adds roads, buildings and fences. In Slovenia, buildings that OpenStreetMap lacks are added from the public real estate cadastre (© Geodetska uprava Republike Slovenije); only building outlines are downloaded, no owner data. On a computer this needs version 1.3 of the extension described below. **Update surroundings of all drawn routes** under the saved routes does this for every route.
+- **Aerial photo (optional, Slovenia only):** **Add aerial photo of the ground** drapes the national orthophoto (© Geodetska uprava Republike Slovenije, CC BY 4.0, via GeoHub) over the terrain and takes roof colours, trees and parked cars from it. A route needs a few MB. Backups do not include the photo. On a computer, Chrome blocks this download unless the small extension in [`chrome-posnetek`](chrome-posnetek) is installed; the Android app does not need it. This needs internet once; the result is saved with the route. The area of the route is sent to two public servers (Overpass and AWS Terrain Tiles).
+
+- **Real heights (optional, Slovenia only):** **Add real heights of houses and trees** reads the national lidar surface model (© Geodetska uprava Republike Slovenije, CC BY 4.0) and sets the height of each building and tree. The download can be tens of MB per route; the app asks first above 60 MB. Only the result is kept. On a computer it needs version 1.3 of the same extension.
+- **Building shapes:** buildings follow their real footprints (L, T and U shapes, extensions, garages). With the heights above, the roof type, ridge direction and pitch are measured too; with the aerial photo, roofs show the real covering. In Slovenia the number of floors and the year built come from the cadastre where available. Balconies, doors, shutters and garages are made up to suit the kind of building.
+- **Façade colours from your video (optional):** **Add façade colours from a video** reads wall colours from a daylight ride video of the same route. Align the video with the GPX first. The app finds the camera angle by itself and refuses the result when the houses do not line up. Nothing is uploaded.
+- **Detailed terrain:** downloaded automatically with the surroundings from [Mapterhorn](https://mapterhorn.com/attribution) (in Slovenia from the ARSO lidar relief model, CC BY 4.0), about 1 MB for a 5 km route, no browser extension needed. It covers embankments, slopes and yards within about 130 m of the route. Routes downloaded earlier show **Add detailed terrain (lidar)**. It also works abroad where Mapterhorn has detailed data. If Mapterhorn is unreachable, in Slovenia the app can read the national lidar directly (larger download, needs the extension). By itself the terrain changes only the drawn scenery, not the gradient sent to the treadmill or bike.
+- **All routes at once:** **Add photo, heights and terrain to all routes (Slovenia)** under the saved routes.
+- **Photo textures:** asphalt, grass, forest floor, gravel, plaster and roof tiles get their fine detail from photographs by [Poly Haven](https://polyhaven.com) (CC0), built into the file. Not used at **low** quality.
+- **Image sharpening:** the scenery is drawn at a lower resolution, then enlarged and sharpened with AMD FidelityFX Super Resolution 1.0 (MIT license, notice in the source). Turn it off next to **Quality** if it looks wrong on your device.
+- **Water, bridges, fences:** rivers, streams and lakes follow the exact OpenStreetMap outlines, with gravel banks and moving water; the ground opens under bridges, which get a deck, railings, abutments and piers. Nearby road and railway bridges are drawn too. Crash barriers above steep banks and some garden fences are estimated where the map has none. Needs a new download of the surroundings.
+- **Hedges, walls and fences:** in Slovenia **Add hedges and walls** finds hedges and free-standing walls in the national lidar (Chrome extension needed). Fence type, material and height come from OpenStreetMap tags where present. Wire and thin wooden fences are not visible in lidar; those are mapped or estimated.
+- **Weather:** clear, cloudy, rain (snow in winter), fog, or the current weather at the route from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use, no key). Only the start position rounded to about 1 km is sent, and only when that option is selected.
+- **Fly over the route:** a button that shows the whole route from the air, with pause, speed and a slider over the elevation profile.
+- **Kinds of buildings:** garages (single or in a row), carports, sheds, farm buildings, greenhouses, halls and technical buildings are drawn differently from houses. In Slovenia the use comes from the real estate cadastre (only use codes and floor areas, no owner data), elsewhere from OpenStreetMap tags or an estimate from the size. Routes downloaded earlier need **Download surroundings again**.
+- **Elevation of houses:** each house stands at its real elevation relative to the road: from the entrance elevation in the cadastre and, if added, the detailed terrain. Elevations and slopes are drawn 1:1.
+- **Signs:** shops, restaurants, pharmacies, post offices, schools, fire stations and similar places marked on OpenStreetMap get a sign on the building, and houses get their house number where the map has it. Routes downloaded earlier need **Download surroundings again**.
+- **Lively surroundings:** moving cars, pedestrians, dogs and birds; cars keep to the lane you do not use. **Ambient sound** (off, quiet, loud) adds wind, birds, water, crickets in the evening and passing cars, and gets quieter during voice announcements. Everything here is made up, not live data.
+- **Quality:** automatic, low (no shadows), medium or high (sharp shadows). Automatic turns shadows off and then lowers the resolution when the device cannot keep up. On a TV it starts without shadows.
+- **Gradient from lidar:** once the detailed terrain is added, **Treadmill and bike gradient from lidar** replaces the GPX elevations of the route, also when riding with a video. Off by default.
+- **Time of day and season:** choose day or evening and spring, summer, autumn or winter for the drawn scenery. Street lamps that are missing from the map are added in residential areas in the evening.
 
 A video without a track also works: enter the route length under **Video only**. There is then no incline or map.
 
@@ -51,7 +71,7 @@ A video without a track also works: enter the route length under **Video only**.
 
 1. Install the **Downloader** app from Google Play on the TV and allow it to install unknown apps.
 2. In Downloader, enter the address of the APK from this repository:
-   `https://github.com/zagor256-ops/Trakorama/releases/latest/download/trakorama.apk`
+   `https://github.com/zagor256/Trakorama/releases/latest/download/trakorama.apk`
 3. Confirm the installation. The app appears on the TV as **Trakorama**.
 
 You can also download `trakorama.apk` from [the latest release](../../releases/latest), copy it to a USB drive and install it with a file manager.
@@ -169,3 +189,5 @@ The Domyos treadmill protocol is based on the work of the [qdomyos-zwift](https:
 Licensed under GPL-3.0.
 
 Trakorama is an independent project. It is not affiliated with Decathlon, Domyos or any other company mentioned here.
+
+Third-party code: [laz-perf](https://github.com/hobuinc/laz-perf) 0.0.7 (Hobu, Inc., Apache-2.0) is embedded in compressed form to read lidar files.
