@@ -42,7 +42,7 @@ Switch the sport to cycling in the settings and the app shows speed, cadence and
 | **Route** | A GPX, TCX or KML track, with a matching video file (MP4) or without one. No videos are included. |
 | **Optional** | A Bluetooth heart rate monitor |
 
-To run a track without a video, choose **No video: drawn scenery**. With **Download real surroundings**, the scenery follows OpenStreetMap and the real terrain. Routes downloaded with an older version show **Update surroundings**, which adds roads, buildings and fences. In Slovenia, buildings that OpenStreetMap lacks are added from the public real estate cadastre (© Geodetska uprava Republike Slovenije); only building outlines are downloaded, no owner data. On a computer this needs version 1.3 of the extension described below. **Update surroundings of all drawn routes** under the saved routes does this for every route.
+The home screen starts with three kinds of route: **Video**, **GPX route** (your route in drawn scenery) and **Free ride**. Each shows only its own options. To run a track without a video, choose **GPX route**. Under **Surroundings**, add what you want one by one or press **Add everything missing**; the scenery then follows OpenStreetMap and the real terrain. Routes downloaded with an older version show **Update**, which adds roads, buildings and fences. In Slovenia, buildings that OpenStreetMap lacks are added from the public real estate cadastre (© Geodetska uprava Republike Slovenije); only building outlines are downloaded, no owner data. On a computer this needs version 1.3 of the extension described below. **Update surroundings of all drawn routes** under the saved routes does this for every route.
 - **Aerial photo (optional, Slovenia only):** **Add aerial photo of the ground** drapes the national orthophoto (© Geodetska uprava Republike Slovenije, CC BY 4.0, via GeoHub) over the terrain and takes roof colours, trees and parked cars from it. A route needs a few MB. Backups do not include the photo. On a computer, Chrome blocks this download unless the small extension in [`chrome-posnetek`](chrome-posnetek) is installed; the Android app does not need it. This needs internet once; the result is saved with the route. The area of the route is sent to two public servers (Overpass and AWS Terrain Tiles).
 
 - **Real heights (optional, Slovenia only):** **Add real heights of houses and trees** reads the national lidar surface model (© Geodetska uprava Republike Slovenije, CC BY 4.0) and sets the height of each building and tree. The download can be tens of MB per route; the app asks first above 60 MB. Only the result is kept. On a computer it needs version 1.3 of the same extension.
@@ -52,8 +52,8 @@ To run a track without a video, choose **No video: drawn scenery**. With **Downl
 - **All routes at once:** **Add photo, heights and terrain to all routes (Slovenia)** under the saved routes.
 - **Photo textures:** asphalt, grass, forest floor, gravel, plaster and roof tiles get their fine detail from photographs by [Poly Haven](https://polyhaven.com) (CC0), built into the file. Not used at **low** quality.
 - **Look around and hide the data:** while riding, drag on the drawn scenery to look around; let go and the view returns to the road. **Hide** (key H) leaves only the picture.
-- **Rendering meter:** shows frames per second, resolution and stalls during the ride; the result of the last ride stays next to **Quality**.
-- **Image sharpening:** the scenery is drawn at a lower resolution, then enlarged and sharpened with AMD FidelityFX Super Resolution 1.0 (MIT license, notice in the source). Turn it off next to **Quality** if it looks wrong on your device.
+- **Rendering meter:** shows frames per second, resolution and stalls during the ride; the result of the last ride stays next to it in **Settings → Drawn scenery**.
+- **Image sharpening:** the scenery is drawn at a lower resolution, then enlarged and sharpened with AMD FidelityFX Super Resolution 1.0 (MIT license, notice in the source). Turn it off in **Settings → Drawn scenery** if it looks wrong on your device.
 - **Water, bridges, fences:** rivers, streams and lakes follow the exact OpenStreetMap outlines, with gravel banks and moving water; the ground opens under bridges, which get a deck, railings, abutments and piers. Nearby road and railway bridges are drawn too. Crash barriers above steep banks and some garden fences are estimated where the map has none. Needs a new download of the surroundings.
 - **Hedges, walls and fences:** in Slovenia **Add hedges and walls** finds hedges and free-standing walls in the national lidar (Chrome extension needed). Fence type, material and height come from OpenStreetMap tags where present. Wire and thin wooden fences are not visible in lidar; those are mapped or estimated.
 - **Weather:** clear, cloudy, rain (snow in winter), fog, or the current weather at the route from [Open-Meteo](https://open-meteo.com/) (CC BY 4.0, free for non-commercial use, no key). Only the start position rounded to about 1 km is sent, and only when that option is selected.
@@ -62,7 +62,7 @@ To run a track without a video, choose **No video: drawn scenery**. With **Downl
 - **Elevation of houses:** each house stands at its real elevation relative to the road: from the entrance elevation in the cadastre and, if added, the detailed terrain. Elevations and slopes are drawn 1:1.
 - **Signs:** shops, restaurants, pharmacies, post offices, schools, fire stations and similar places marked on OpenStreetMap get a sign on the building, and houses get their house number where the map has it. Routes downloaded earlier need **Download surroundings again**.
 - **Lively surroundings:** trees and grass move in the wind, moving cars, pedestrians, dogs and birds; cars keep to the lane you do not use. **Ambient sound** (off, quiet, loud) adds wind, birds, water, crickets in the evening and passing cars, and gets quieter during voice announcements. Everything here is made up, not live data.
-- **Quality:** automatic, very low (slow devices), low (no shadows), medium or high (sharp shadows). Very low draws fewer pixels and trees, a shorter view, simpler surfaces without edge smoothing, and no embankments, fences, traffic or people, at a steady 30 frames per second. Automatic turns shadows off, then lowers the resolution and the view distance when the device cannot keep up, raises them again after 40 smooth seconds, and remembers the level for the next ride; choosing the quality again resets it. **Frames per second** can be fixed at 30, which looks steadier on slower devices. On a TV it starts without shadows.
+- **Quality** (**Settings → Drawn scenery**): automatic, very low (slow devices), low (no shadows), medium or high (sharp shadows). Very low draws fewer pixels and trees, a shorter view, simpler surfaces without edge smoothing, and no embankments, fences, traffic or people, at a steady 30 frames per second. Automatic turns shadows off, then lowers the resolution and the view distance when the device cannot keep up, raises them again after 40 smooth seconds, and remembers the level for the next ride; choosing the quality again resets it. **Frames per second** can be fixed at 30, which looks steadier on slower devices. On a TV it starts without shadows.
 - **Gradient from lidar:** once the detailed terrain is added, **Treadmill and bike gradient from lidar** replaces the GPX elevations of the route, also when riding with a video. Off by default.
 - **Time of day and season:** choose day, golden hour (low warm sun, long shadows) or evening and spring, summer, autumn or winter for the drawn scenery. Street lamps that are missing from the map are added in residential areas in the evening.
 
@@ -87,7 +87,7 @@ The same APK runs on tablets and phones with Android 6.0 or newer (not yet teste
 
 1. On the device, download `trakorama.apk` from [the latest release](../../releases/latest).
 2. Open the file and allow installation from unknown sources.
-3. When you first connect, allow Bluetooth. On Android 11 or older, also allow location access and turn location on, because Android needs it to find Bluetooth devices.
+3. On the first start, the app lists the permissions it uses: Bluetooth, videos, location (only for **My location** in a free ride) and access to all files (so a GPX loads together with its video). Press **Allow all** and confirm each Android question, or allow them later in **Settings → Permissions**. On Android 11 or older, location must be allowed and turned on, because Android needs it to find Bluetooth devices.
 
 Use the device in landscape. Close Trakorama on any other device first, because the treadmill usually accepts only one connection. On older devices, update **Android System WebView** in Google Play.
 
@@ -101,7 +101,7 @@ Download [`trakorama.html`](trakorama.html) and open it in Chrome or Edge. Nothi
 
 1. **Choose the language.** Open **Settings → Jezik / Language**.
 2. **Fill in your profile.** Under **Settings → Profile**, enter your weight, height and maximum heart rate. They are used for the power estimate, step estimate and heart rate zones.
-3. **Add the route.** On the home screen, choose the **Video** and the **GPX route**. The app remembers them for next time.
+3. **Add the route.** On the home screen, choose **Video** and then the video and GPX files, or **GPX route** if you have no video. The app remembers them for next time.
 4. **Connect the treadmill.** Switch it on, close other apps that use it and select **Find and connect treadmill**. If it is not in the list, turn on **Show all Bluetooth devices** in the settings.
 5. **Connect a heart rate monitor** if you have one.
 6. **Add opponents** if you want company. **Opponents at my speed** is a good start.
@@ -158,7 +158,7 @@ After the finish, the incline goes to 0 % and the belt slows to walking speed fo
 
 ## Your data
 
-Workouts, routes and settings are stored on the device. Trakorama has no server of its own. Loading map tiles or downloading real surroundings contacts the map and elevation providers, which can see the area being shown. In a free ride, the place you enter is sent to a place search (OpenStreetMap Nominatim, or Open-Meteo if that fails).
+Workouts, routes and settings are stored on the device. Trakorama has no server of its own. Loading map tiles or downloading real surroundings contacts the map and elevation providers, which can see the area being shown. In a free ride, the place you enter (or your location, if you press **My location**) is sent to a place search (OpenStreetMap Nominatim, or Open-Meteo if that fails).
 
 Use **Save backup** and **Restore from backup** in the settings to move everything, including all profiles, to another device. On Android, backups and TCX files are saved in **Downloads/Trakorama**. Video files are not part of the backup.
 

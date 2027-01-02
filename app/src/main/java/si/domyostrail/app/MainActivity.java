@@ -23,6 +23,7 @@ import android.view.SurfaceView;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.webkit.GeolocationPermissions;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -59,7 +60,7 @@ import org.json.JSONObject;
 public class MainActivity extends Activity implements NativePlayer.Host {
     static final String HOST = "appassets.androidplatform.net";
     static final String ORIGIN = "https://" + HOST;
-    static final int REQ_FILE = 11, REQ_MEDIA = 12, REQ_SAVE_AS = 13, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22, REQ_PERM_SAVE = 23;
+    static final int REQ_FILE = 11, REQ_MEDIA = 12, REQ_SAVE_AS = 13, REQ_PERM_BLE = 21, REQ_PERM_FILES = 22, REQ_PERM_SAVE = 23, REQ_PERM_ALL = 24, REQ_PERM_GPS = 25;
 
     WebView web;
     BleBridge ble;
@@ -145,6 +146,16 @@ public class MainActivity extends Activity implements NativePlayer.Host {
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 return chooseFile(cb, p);
+            }
+
+            /** Gumb »Moja lokacija«: dovolimo le svoji strani in šele, ko uporabnik dovoli Androidu. */
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback cb) {
+                if (origin == null || !HOST.equals(Uri.parse(origin).getHost())) { cb.invoke(origin, false, false); return; }
+                if (gpsOk()) { cb.invoke(origin, true, false); return; }
+                if (gpsCb != null) gpsCb.invoke(gpsOrigin, false, false);
+                gpsCb = cb; gpsOrigin = origin;
+                requestPermissions(gpsPerms(), REQ_PERM_GPS);
             }
 
             @Override
@@ -734,7 +745,9 @@ public class MainActivity extends Activity implements NativePlayer.Host {
     /** Android 11+: ali aplikacija vidi vse datoteke (tudi GPX in .lrf), ne le medijskih. */
     boolean allFiles() { return Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager(); }
 
-    void askAllFiles() {
+    void askAllFiles() { askAllFiles(true); }
+
+    void askAllFiles(boolean browse) {
         waitAllFiles = true;
         for (Intent i : new Intent[]{ new Intent("android.settings.MANAGE_APP_ALL_FILES_ACCESS_PERMISSION", Uri.parse("package:" + getPackageName())),
                 new Intent("android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION") }) {
@@ -742,7 +755,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         }
         waitAllFiles = false;
         toast(t("Vklopi v nastavitvah naprave: Aplikacije → Poseben dostop → Dostop do vseh datotek → Trakorama.", "Turn it on in the device settings: Apps → Special app access → All files access → Trakorama."));
-        browseFiles();
+        if (browse) browseFiles();
     }
 
     void showDir(final File dir, List<File> rootList) {
@@ -804,11 +817,82 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         if (fileCb != null) { fileCb.onReceiveValue(null); fileCb = null; }
     }
 
+    // ------------------------------------------------------------------ dovoljenja naenkrat (ob prvem zagonu in v nastavitvah)
+    GeolocationPermissions.Callback gpsCb;
+    String gpsOrigin;
+    long permAt;
+    boolean permAllNext;
+
+    String[] gpsPerms() { return new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}; }
+
+    /** Zadošča tudi približna lokacija. */
+    boolean gpsOk() { return granted(new String[]{Manifest.permission.ACCESS_FINE_LOCATION}) || granted(new String[]{Manifest.permission.ACCESS_COARSE_LOCATION}); }
+
+    boolean permOk(String k) {
+        switch (k) {
+            case "bt": return granted(ble.perms());
+            case "files": return allFiles() || granted(filePerms());
+            case "gps": return gpsOk();
+            default: return Build.VERSION.SDK_INT < 30 || allFiles();
+        }
+    }
+
+    /** Dovoljenja, ki na tej napravi pridejo v poštev: [{k, ok}]. Na televizorju brez GPS. */
+    String permState() {
+        org.json.JSONArray a = new org.json.JSONArray();
+        for (String k : new String[]{"bt", "files", "gps", "all"}) {
+            if ((k.equals("all") && Build.VERSION.SDK_INT < 30) || (k.equals("gps") && isTv())) continue;
+            try { a.put(new JSONObject().put("k", k).put("ok", permOk(k)).put("old", Build.VERSION.SDK_INT < 31)); } catch (Exception ignored) { }
+        }
+        return a.toString();
+    }
+
+    /** k: bt, files, gps, all (dostop do vseh datotek je stran v nastavitvah) ali * za vse, kar manjka. */
+    void askPerms(String k) {
+        boolean every = "*".equals(k);
+        List<String> need = new ArrayList<>();
+        if ((every || k.equals("bt")) && !permOk("bt")) need.addAll(Arrays.asList(ble.perms()));
+        if ((every || k.equals("files")) && !permOk("files")) {
+            need.addAll(Arrays.asList(filePerms()));
+            if (Build.VERSION.SDK_INT <= 28) need.add(Manifest.permission.WRITE_EXTERNAL_STORAGE);
+        }
+        if ((every && !isTv() || k.equals("gps")) && !permOk("gps")) for (String x : gpsPerms()) if (!need.contains(x)) need.add(x);
+        permAllNext = (every || k.equals("all")) && !permOk("all");
+        if (need.isEmpty()) { permsNext(); return; }
+        permAt = every ? 0 : System.currentTimeMillis();
+        requestPermissions(need.toArray(new String[0]), REQ_PERM_ALL);
+    }
+
+    void permsNext() {
+        if (permAllNext) { permAllNext = false; askAllFiles(false); }
+        permsChanged();
+    }
+
+    void permsChanged() { if (web != null) web.evaluateJavascript("window.__perms&&window.__perms()", null); }
+
+    /** Če je uporabnik dovoljenje že dokončno zavrnil, Android okna ne pokaže več: odpremo stran aplikacije v nastavitvah. */
+    void openAppSettings() {
+        try { startActivity(new Intent("android.settings.APPLICATION_DETAILS_SETTINGS", Uri.parse("package:" + getPackageName()))); }
+        catch (Exception e) { toast(t("Dovoljenje vklopi v nastavitvah naprave: Aplikacije → Trakorama → Dovoljenja.", "Turn the permission on in the device settings: Apps → Trakorama → Permissions.")); }
+    }
+
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
         boolean ok = res.length > 0;
         for (int r : res) if (r != PackageManager.PERMISSION_GRANTED) ok = false;
+        if (req == REQ_PERM_ALL) {
+            if (!ok && permAt > 0 && res.length > 0 && System.currentTimeMillis() - permAt < 400) openAppSettings();
+            permsNext();
+            return;
+        }
+        if (req == REQ_PERM_GPS) {
+            GeolocationPermissions.Callback cb = gpsCb;
+            gpsCb = null;
+            if (cb != null) cb.invoke(gpsOrigin, gpsOk(), false);
+            permsChanged();
+            return;
+        }
         if (req == REQ_PERM_BLE) ble.onPermissionResult(ok);
         else if (req == REQ_PERM_SAVE) { Runnable r = pendingSave; pendingSave = null; if (r != null) r.run(); }   // brez dovoljenja: zasebna mapa z opozorilom
         else if (req == REQ_PERM_FILES) {
@@ -854,6 +938,7 @@ public class MainActivity extends Activity implements NativePlayer.Host {
         if (web != null) web.onResume();
         hideSystemUi();
         if (waitAllFiles) { waitAllFiles = false; if (mediaCall != null || fileCb != null || pickingHtml) browseFiles(); }
+        permsChanged();                                                       // morda je bilo dovoljenje spremenjeno v nastavitvah
     }
 
     @Override
@@ -873,6 +958,12 @@ public class MainActivity extends Activity implements NativePlayer.Host {
     }
 
     class AppBridge {
+        @JavascriptInterface
+        public String perms() { return permState(); }
+
+        @JavascriptInterface
+        public void askPerms(String k, String lang) { en = !"sl".equals(lang); runOnUiThread(() -> MainActivity.this.askPerms(k)); }
+
         @JavascriptInterface
         public void exit() { runOnUiThread(MainActivity.this::finish); }
 
