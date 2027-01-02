@@ -24,6 +24,7 @@ Author: Primož Škarget
 - **History and records,** with TCX export for services such as Strava and Garmin Connect.
 - **Bike mode** for FTMS smart trainers (experimental, not yet tested on a real trainer).
 - **Drawn scenery:** no video? The app draws a 3D road from the GPX, with the real bends and climbs. It uses WebGL 2; devices without it get a simpler drawing. The surroundings are made up, or real if you download them: forest, water, fields, orchards, trees, side roads and junctions, road width, markings and pavements, buildings with their size, height and colours, fences, power lines, level crossings, street lamps, crossings, bus stops, benches, wayside shrines, and place, street and shop names from OpenStreetMap, and hills from public elevation data. Tested on Nvidia Shield.
+- **Free ride (experimental):** no GPX needed. Enter a place and choose the way at every junction, or enter a length and the app plans a loop. Turn elsewhere and the way back adapts; **Home** leads you back to the start. The ridden route is saved. In Slovenia you can add the aerial photo and, for loops, the real heights of houses and trees.
 - Metric or imperial units, dark or light theme.
 
 ### Bike mode
@@ -124,6 +125,8 @@ To try the app without a treadmill, turn on **Simulated treadmill** and change t
 | Shift the video by 1 second | – | `[` / `]` |
 | Larger or smaller display | – | `+` / `-` |
 | Fullscreen | – | `F` |
+| Free ride: choose the way at a junction | ◀ / ▶ | ← / → |
+| Free ride: back to the start | **Home** on the screen | `D` |
 
 After a pause, continue with the Start key on the console.
 
@@ -155,7 +158,7 @@ After the finish, the incline goes to 0 % and the belt slows to walking speed fo
 
 ## Your data
 
-Workouts, routes and settings are stored on the device. Trakorama has no server of its own. Loading map tiles or downloading real surroundings contacts the map and elevation providers, which can see the area being shown.
+Workouts, routes and settings are stored on the device. Trakorama has no server of its own. Loading map tiles or downloading real surroundings contacts the map and elevation providers, which can see the area being shown. In a free ride, the place you enter is sent to a place search (OpenStreetMap Nominatim, or Open-Meteo if that fails).
 
 Use **Save backup** and **Restore from backup** in the settings to move everything, including all profiles, to another device. On Android, backups and TCX files are saved in **Downloads/Trakorama**. Video files are not part of the backup.
 
